@@ -8,6 +8,7 @@
 //   - list_repo_root: read-only listing.
 // Env: MCP_AUTH_TOKEN, GH_TOKEN (fine-grained), UPLOAD_REPO (owner/repo), optional UPLOAD_BRANCH
 const crypto = require("crypto");
+const { verifyBearerAccessToken, getOrigin, applyCors } = require("../lib/oauth");
 
 const SERVER_INFO = { name: "CMMGH", version: "2.1.0" };
 const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -90,20 +91,8 @@ function rateLimit(req) {
   return { blocked: false };
 }
 
-function extractBearer(req) {
-  const auth = req.headers["authorization"] || "";
-  if (auth.startsWith("Bearer ")) return auth.slice(7).trim();
-  // Fallback for MCP clients that only support URL (Claude custom connector).
-  // Prefer Bearer; query accepted only as secondary channel.
-  const url = new URL(req.url, "http://localhost");
-  return url.searchParams.get("MCP_AUTH_TOKEN") || url.searchParams.get("key") || "";
-}
-
 function authorized(req) {
-  const expected = process.env.MCP_AUTH_TOKEN;
-  if (!expected) return false;
-  const given = extractBearer(req);
-  return given ? safeEqual(given, expected) : false;
+  return Boolean(verifyBearerAccessToken(req));
 }
 
 function sanitizeRepoPath(raw) {
@@ -291,6 +280,7 @@ async function readBody(req) {
 }
 
 module.exports = async function handler(req, res) {
+  if (applyCors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
 
   const rl = rateLimit(req);
@@ -301,9 +291,11 @@ module.exports = async function handler(req, res) {
   }
 
   if (!authorized(req)) {
+    const origin = getOrigin(req);
     res.statusCode = 401;
+    res.setHeader("WWW-Authenticate", `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`);
     res.setHeader("Content-Type", "application/json");
-    return res.end(JSON.stringify({ error: "unauthorized" }));
+    return res.end(JSON.stringify({ error: "unauthorized", error_description: "OAuth 2.1 Bearer access token required" }));
   }
 
   if (req.method !== "POST") {

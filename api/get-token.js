@@ -1,9 +1,6 @@
-// GET -> requires valid cmmgh_session cookie (set by /api/login) -> returns the MCP connector URL.
-// Env required: SESSION_SECRET, MCP_AUTH_TOKEN, PUBLIC_BASE_URL
-// PUBLIC_BASE_URL example: https://cmmgh.vercel.app (no trailing slash)
-// NOTE: the domain is NEVER derived from request headers (Host/X-Forwarded-Host
-// are client-controlled and must not be trusted for building URLs).
+// GET -> requires valid cmmgh_session cookie (set by /api/login) -> returns the MCP OAuth 2.1 URL.
 const { verify, parseCookies } = require("../lib/session");
+const { getOrigin } = require("../lib/oauth");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -15,9 +12,7 @@ module.exports = async function handler(req, res) {
   }
 
   const secret = process.env.SESSION_SECRET;
-  const mcpAuthToken = process.env.MCP_AUTH_TOKEN;
-  const baseUrl = (process.env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
-  if (!secret || !mcpAuthToken || !baseUrl) {
+  if (!secret) {
     res.statusCode = 500;
     res.setHeader("Content-Type", "application/json");
     return res.end(JSON.stringify({ error: "server_not_configured" }));
@@ -31,10 +26,8 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({ error: "not_logged_in" }));
   }
 
-  const url = `${baseUrl}/mcp`;
-  // Clients must send Authorization: Bearer <token> (token returned separately for Hub authValue)
-
+  const url = `${getOrigin(req)}/mcp`;
   res.statusCode = 200;
   res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify({ url, authHeader: "Authorization", authValue: `Bearer ${mcpAuthToken}`, expiresAt: session.exp }));
+  res.end(JSON.stringify({ url, authMode: "oauth2.1", expiresAt: session.exp }));
 };
