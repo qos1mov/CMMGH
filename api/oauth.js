@@ -8,6 +8,8 @@ const {
   safeEqual,
   signStateless,
   verifyStateless,
+  matchesRedirectUri,
+  resolveClient,
   isValidRedirectUri,
   verifyPkceS256,
   parseBasicAuth,
@@ -261,8 +263,8 @@ module.exports = async function handler(req, res) {
   if (route === "/api/oauth/client") {
     const clientId = url.searchParams.get("client_id") || "";
     const redirectUri = url.searchParams.get("redirect_uri") || "";
-    const client = verifyStateless(clientId, "client");
-    if (!client || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = resolveClient(clientId, "client", verifyStateless, isValidRedirectUri);
+    if (!client || !isValidRedirectUri(redirectUri) || (!client.unregisteredPublic && !matchesRedirectUri(client.uris, redirectUri))) {
       return sendJson(res, 400, { valid: false, error: "invalid_client", error_description: "Unknown client_id or redirect_uri" });
     }
     const secret = process.env.SESSION_SECRET || "";
@@ -299,8 +301,8 @@ module.exports = async function handler(req, res) {
     const state = String(body.state || "");
     const codeChallenge = String(body.code_challenge || "");
     const codeChallengeMethod = String(body.code_challenge_method || "");
-    const client = verifyStateless(clientId, "client");
-    if (!client || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = resolveClient(clientId, "client", verifyStateless, isValidRedirectUri);
+    if (!client || !isValidRedirectUri(redirectUri) || (!client.unregisteredPublic && !matchesRedirectUri(client.uris, redirectUri))) {
       return sendJson(res, 400, { error: "invalid_client", error_description: "Invalid client_id or redirect_uri" });
     }
     if (codeChallengeMethod !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)) {
@@ -375,7 +377,7 @@ module.exports = async function handler(req, res) {
     const basic = parseBasicAuth(req);
     const clientId = String(basic.clientId || body.client_id || "");
     const clientSecret = String(basic.clientSecret || body.client_secret || "");
-    const client = verifyStateless(clientId, "client");
+    const client = resolveClient(clientId, "client", verifyStateless, isValidRedirectUri);
     if (!client) {
       return sendJson(res, 401, { error: "invalid_client", error_description: "Invalid client_id" });
     }

@@ -6,7 +6,7 @@ Ikki qism:
    - `get_upload_token` — **Fine-grained GitHub PAT** ni qaytaradi (faqat bitta private `uploads` repo, Contents R/W). Claude/Skills to'g'ridan-to'g'ri `git clone+push` uchun. Token chat/log'ga hech qachon yozilmasin.
    - `upload_file` — server-side Contents API orqali yuklash (token serverdan chiqmaydi).
    - `list_repo_root` — faqat o'qish.
-2. **Web login** (`/login/`, `/token/`) — MR o'zi brauzerdan kirib, tayyor MCP connector URL'ini (`.../mcp?MCP_AUTH_TOKEN=...`) ko'rish/nusxalash uchun.
+2. **Web login** (`/login/`, `/token/`) — MR o'zi brauzerdan kirib, tayyor MCP connector URL'ini (`.../mcp`) ko'rish/nusxalash uchun.
 
 **Nima uchun Fine-grained PAT?** Oddiy classic PAT emas — faqat bitta private omborga cheklangan, akkaunt/boshqa repolarga kirish bermaydi. Claude va Skills fayllarni tezkor upload qilish uchun qulay va xavfsiz.
 
@@ -29,7 +29,7 @@ Ikki qism:
 3. Redeploy.
 
 ## Claude'ga ulash (MCP)
-Connector URL: `https://<loyiha>.vercel.app/mcp?MCP_AUTH_TOKEN=<MCP_AUTH_TOKEN>`
+Connector URL: `https://<loyiha>.vercel.app/mcp`
 
 ## Web login (MR uchun)
 1. `https://<loyiha>.vercel.app/` ga kir (avtomatik `/login/` ga o'tadi).
@@ -47,4 +47,4 @@ Connector URL: `https://<loyiha>.vercel.app/mcp?MCP_AUTH_TOKEN=<MCP_AUTH_TOKEN>`
 - MCP URL'dagi domen `PUBLIC_BASE_URL` env'dan olinadi, `Host`/`X-Forwarded-Host` header'iga ishonilmaydi (host-header spoofing'dan himoya).
 
 ## Tekshirish (MCP)
-curl -s -X POST "https://<loyiha>.vercel.app/mcp?MCP_AUTH_TOKEN=..." -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl -s -X POST "https://<loyiha>.vercel.app/mcp" -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
