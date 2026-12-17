@@ -139,3 +139,49 @@ describe("CMMGH OAuth 2.1 + PKCE", () => {
     assert.equal(mcpData.result.tools.length, 3);
   });
 });
+
+it("accepts Vercel pre-parsed req.body object on /api/oauth/token form-urlencoded", async () => {
+    const dcr = await fetch(`${baseUrl}/api/oauth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] }),
+    });
+    const client = await dcr.json();
+    const verifier = "verifier-vercel-form-body-pre-parsed-12345678901234567890";
+    const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+    const { signStateless } = require("../lib/oauth");
+    const code = signStateless({
+      typ: "code",
+      jti: "jti_vercel_form_obj_cmmgh",
+      cid: client.client_id,
+      uri: "https://claude.ai/api/mcp/auth_callback",
+      cc: challenge,
+      scope: "mcp",
+      sub: "mr",
+      exp: Date.now() + 60_000,
+    });
+    const handler = require("../api/oauth");
+    let status = 0;
+    let raw = "";
+    const req = {
+      method: "POST",
+      url: "/api/oauth/token",
+      headers: { "content-type": "application/x-www-form-urlencoded", host: "cmmgh.vercel.app" },
+      body: {
+        grant_type: "authorization_code",
+        client_id: client.client_id,
+        redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+        code,
+        code_verifier: verifier,
+      },
+    };
+    const res = {
+      setHeader() {},
+      writeHead(s) { status = s; },
+      end(chunk) { raw = String(chunk || ""); },
+    };
+    await handler(req, res);
+    assert.equal(status, 200);
+    const body = JSON.parse(raw);
+    assert.ok(body.access_token);
+  });
