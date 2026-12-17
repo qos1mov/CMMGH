@@ -393,7 +393,7 @@ module.exports = async function handler(req, res) {
       const redirectUri = String(body.redirect_uri || "");
       const codeVerifier = String(body.code_verifier || "");
       const claims = verifyStateless(code, "code");
-      if (!claims || claims.cid !== clientId || claims.uri !== redirectUri) {
+      if (!claims || claims.cid !== clientId || !matchesRedirectUri([claims.uri], redirectUri)) {
         return sendJson(res, 400, { error: "invalid_grant", error_description: "Invalid or expired authorization code" });
       }
       if (!markCodeUsed(claims.jti)) {
@@ -429,7 +429,7 @@ module.exports = async function handler(req, res) {
     if (grantType === "refresh_token") {
       const rt = String(body.refresh_token || "");
       const claims = verifyStateless(rt, "refresh");
-      if (!claims || claims.cid !== clientId || claims.sub !== "mr") {
+      if (!claims || (clientId && claims.cid !== clientId) || claims.sub !== "mr") {
         return sendJson(res, 400, { error: "invalid_grant", error_description: "Invalid or expired refresh_token" });
       }
       const expiresIn = 3600;
